@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ambient Focus</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0d110f; --surface: #141a17; --card: rgba(26,36,32,0.85);
+  --accent: #7eb89a; --accent2: #a8d4b8; --muted: #3a4f45;
+  --text: #d4e8dc; --text-dim: #6b8f7e; --text-faint: #3d5a4e;
+  --active-glow: rgba(126,184,154,0.18); --radius: 16px; --overlay: rgba(10,16,13,0.55);
+}
+[data-theme="ocean"] {
+  --bg:#080e18;--surface:#0d1520;--card:rgba(15,25,45,0.85);
+  --accent:#5b9bd5;--accent2:#8ec4f0;--muted:#1e3a5a;
+  --text:#c8dff5;--text-dim:#4a7aaa;--text-faint:#1e3a5a;--active-glow:rgba(91,155,213,0.18);
+}
+[data-theme="ember"] {
+  --bg:#120a06;--surface:#1c1008;--card:rgba(35,18,10,0.85);
+  --accent:#d4874a;--accent2:#f0b87a;--muted:#5a2e10;
+  --text:#f5ddc8;--text-dim:#a06030;--text-faint:#5a2e10;--active-glow:rgba(212,135,74,0.18);
+}
+[data-theme="lavender"] {
+  --bg:#0e0a14;--surface:#160f20;--card:rgba(28,18,40,0.85);
+  --accent:#9b7ed4;--accent2:#c4a8f0;--muted:#3a2458;
+  --text:#e0d4f5;--text-dim:#7a5aaa;--text-faint:#3a2458;--active-glow:rgba(155,126,212,0.18);
+}
+
+body {
+  font-family:'DM Mono',monospace;
+  background:var(--bg);color:var(--text);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  padding:40px 20px 60px;position:relative;overflow-x:hidden;
+  transition:background 0.5s,color 0.5s;
+}
+
+#bgVideo {
+  position:fixed;inset:0;width:100%;height:100%;object-fit:cover;
+  z-index:0;opacity:0;transition:opacity 1s;pointer-events:none;
+}
+#bgVideo.active{opacity:1;}
+#bgImage {
+  position:fixed;inset:0;width:100%;height:100%;object-fit:cover;
+  z-index:0;opacity:0;transition:opacity 1s;pointer-events:none;
+}
+#bgImage.active{opacity:1;}
+#bgOverlay {
+  position:fixed;inset:0;background:var(--overlay);
+  z-index:1;pointer-events:none;transition:background 0.5s;
+}
+.page-content{position:relative;z-index:2;width:100%;display:flex;flex-direction:column;align-items:center;}
+
+header{text-align:center;margin-bottom:32px;}
+.logo-mark{width:44px;height:44px;margin:0 auto 14px;opacity:0.7;}
+h1{font-family:'Cormorant Garamond',serif;font-weight:300;font-size:2.5rem;letter-spacing:0.04em;color:var(--accent2);line-height:1;margin-bottom:6px;}
+.subtitle{font-size:0.67rem;letter-spacing:0.2em;color:var(--text-dim);text-transform:uppercase;}
+
+.toolbar{width:100%;max-width:680px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:18px;}
+.tool-btn{font-family:'DM Mono',monospace;font-size:0.62rem;letter-spacing:0.12em;text-transform:uppercase;
+  border:1px solid var(--muted);background:rgba(20,26,22,0.6);backdrop-filter:blur(8px);
+  color:var(--text-dim);padding:7px 16px;border-radius:20px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px;}
+.tool-btn:hover{border-color:var(--accent);color:var(--accent);}
+.tool-btn.active{background:var(--active-glow);border-color:var(--accent);color:var(--accent2);}
+
+.theme-dots{display:flex;align-items:center;gap:8px;background:rgba(20,26,22,0.6);backdrop-filter:blur(8px);
+  border:1px solid var(--muted);border-radius:20px;padding:6px 14px;}
+.theme-dot{width:14px;height:14px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform 0.2s,border-color 0.2s;}
+.theme-dot:hover{transform:scale(1.2);}
+.theme-dot.active{border-color:rgba(255,255,255,0.8);}
+.theme-dot[data-t="forest"]{background:#7eb89a;}
+.theme-dot[data-t="ocean"]{background:#5b9bd5;}
+.theme-dot[data-t="ember"]{background:#d4874a;}
+.theme-dot[data-t="lavender"]{background:#9b7ed4;}
+
+.master-bar{width:100%;max-width:680px;background:rgba(20,26,22,0.6);backdrop-filter:blur(12px);
+  border:1px solid var(--muted);border-radius:var(--radius);padding:16px 22px;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px;}
+.presets{display:flex;gap:8px;flex-wrap:wrap;}
+.preset-btn{font-family:'DM Mono',monospace;font-size:0.62rem;letter-spacing:0.1em;text-transform:uppercase;
+  border:1px solid var(--muted);background:transparent;color:var(--text-dim);
+  padding:5px 12px;border-radius:20px;cursor:pointer;transition:all 0.2s;}
+.preset-btn:hover{border-color:var(--accent);color:var(--accent);}
+.preset-btn.active{background:var(--active-glow);border-color:var(--accent);color:var(--accent2);}
+.master-vol{display:flex;align-items:center;gap:8px;margin-left:auto;}
+.master-vol span{font-size:0.62rem;color:var(--text-dim);letter-spacing:0.1em;white-space:nowrap;}
+
+.pomodoro-bar{width:100%;max-width:680px;background:rgba(20,26,22,0.6);backdrop-filter:blur(12px);
+  border:1px solid var(--muted);border-radius:var(--radius);padding:16px 22px;
+  display:none;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:18px;}
+.pomodoro-bar.visible{display:flex;}
+.pomo-ring{width:56px;height:56px;flex-shrink:0;}
+.pomo-timer{font-family:'Cormorant Garamond',serif;font-size:2rem;font-weight:300;color:var(--accent2);letter-spacing:0.05em;}
+.pomo-label{font-size:0.58rem;color:var(--text-dim);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:2px;}
+.pomo-controls{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;align-items:center;}
+.pomo-btn{font-family:'DM Mono',monospace;font-size:0.62rem;letter-spacing:0.1em;text-transform:uppercase;
+  border:1px solid var(--muted);background:transparent;color:var(--text-dim);
+  padding:6px 14px;border-radius:20px;cursor:pointer;transition:all 0.2s;}
+.pomo-btn:hover{border-color:var(--accent);color:var(--accent);}
+.pomo-btn.go{background:var(--active-glow);border-color:var(--accent);color:var(--accent2);}
+.pomo-select{font-family:'DM Mono',monospace;font-size:0.62rem;background:var(--card);
+  border:1px solid var(--muted);color:var(--text-dim);border-radius:10px;padding:4px 8px;cursor:pointer;}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:14px;
+  width:100%;max-width:680px;margin-bottom:28px;}
+
+.card{background:var(--card);backdrop-filter:blur(10px);border:1px solid var(--muted);
+  border-radius:var(--radius);padding:22px 18px 18px;display:flex;flex-direction:column;
+  gap:13px;cursor:pointer;transition:border-color 0.3s,box-shadow 0.3s;position:relative;overflow:hidden;}
+.card::before{content:'';position:absolute;inset:0;background:var(--active-glow);opacity:0;transition:opacity 0.3s;}
+.card.playing{border-color:var(--accent);box-shadow:0 0 28px rgba(126,184,154,0.1);}
+.card.playing::before{opacity:1;}
+
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;position:relative;z-index:1;}
+.card-icon{font-size:1.7rem;line-height:1;filter:grayscale(0.4);transition:filter 0.3s;}
+.card.playing .card-icon{filter:none;}
+
+.toggle{width:34px;height:19px;background:var(--muted);border-radius:10px;border:none;cursor:pointer;
+  position:relative;transition:background 0.25s;flex-shrink:0;}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:13px;height:13px;border-radius:50%;
+  background:var(--text-dim);transition:transform 0.25s,background 0.25s;}
+.card.playing .toggle{background:var(--accent);}
+.card.playing .toggle::after{transform:translateX(15px);background:#fff;}
+
+.card-name{font-family:'Cormorant Garamond',serif;font-weight:300;font-size:1rem;color:var(--text);
+  letter-spacing:0.02em;position:relative;z-index:1;display:flex;align-items:center;gap:6px;}
+.edit-icon{font-size:0.62rem;color:var(--text-faint);cursor:pointer;opacity:0;transition:opacity 0.2s;}
+.card:hover .edit-icon{opacity:1;}
+.card-desc{font-size:0.57rem;color:var(--text-faint);letter-spacing:0.1em;text-transform:uppercase;
+  line-height:1.5;position:relative;z-index:1;}
+.card.playing .card-desc{color:var(--text-dim);}
+
+.vol-row{display:flex;align-items:center;gap:8px;position:relative;z-index:1;}
+.vol-icon{font-size:0.65rem;color:var(--text-faint);width:12px;text-align:center;}
+
+input[type="range"]{-webkit-appearance:none;width:100%;height:2px;background:var(--muted);
+  border-radius:1px;outline:none;cursor:pointer;transition:background 0.3s;}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;
+  border-radius:50%;background:var(--text-dim);cursor:pointer;transition:background 0.2s,transform 0.2s;}
+input[type="range"]:hover::-webkit-slider-thumb{background:var(--accent);transform:scale(1.25);}
+.card.playing input[type="range"]{background:var(--accent);opacity:0.5;}
+.card.playing input[type="range"]::-webkit-slider-thumb{background:var(--accent2);}
+
+.waveform{display:flex;align-items:center;gap:2px;height:14px;position:relative;z-index:1;opacity:0;transition:opacity 0.3s;}
+.card.playing .waveform{opacity:1;}
+.bar{width:2px;background:var(--accent);border-radius:1px;animation:wave 1s ease-in-out infinite;}
+@keyframes wave{0%,100%{transform:scaleY(0.3)}50%{transform:scaleY(1)}}
+.bar:nth-child(1){animation-delay:0s;height:7px}.bar:nth-child(2){animation-delay:.1s;height:11px}
+.bar:nth-child(3){animation-delay:.2s;height:14px}.bar:nth-child(4){animation-delay:.15s;height:9px}
+.bar:nth-child(5){animation-delay:.05s;height:12px}.bar:nth-child(6){animation-delay:.25s;height:7px}
+.bar:nth-child(7){animation-delay:.35s;height:10px}
+.del-btn{position:absolute;bottom:10px;right:10px;background:transparent;border:none;
+  color:var(--text-faint);font-size:0.58rem;cursor:pointer;opacity:0;transition:opacity 0.2s;z-index:2;}
+.card:hover .del-btn{opacity:1;}
+
+.add-card{background:transparent;border:1px dashed var(--muted);border-radius:var(--radius);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  cursor:pointer;transition:border-color 0.2s,background 0.2s;min-height:155px;
+  color:var(--text-faint);font-size:0.63rem;letter-spacing:0.12em;text-transform:uppercase;}
+.add-card:hover{border-color:var(--accent);color:var(--text-dim);background:var(--active-glow);}
+.add-icon{font-size:1.5rem;}
+
+.footer-bar{display:flex;align-items:center;gap:14px;width:100%;max-width:680px;flex-wrap:wrap;}
+.timer-display{font-size:0.7rem;color:var(--text-dim);letter-spacing:0.1em;}
+.timer-display span{color:var(--accent2);}
+.action-btn{font-family:'DM Mono',monospace;font-size:0.62rem;letter-spacing:0.13em;text-transform:uppercase;
+  background:transparent;border:1px solid var(--muted);color:var(--text-dim);
+  padding:7px 16px;border-radius:20px;cursor:pointer;transition:all 0.2s;}
+.action-btn:hover{border-color:var(--accent);color:var(--accent);}
+.action-btn.ml{margin-left:auto;}
+
+/* Modals */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:100;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-bg.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--muted);border-radius:20px;
+  padding:30px;width:90%;max-width:410px;display:flex;flex-direction:column;gap:16px;max-height:90vh;overflow-y:auto;}
+.modal h3{font-family:'Cormorant Garamond',serif;font-weight:300;font-size:1.4rem;color:var(--accent2);}
+.modal label{font-size:0.62rem;color:var(--text-dim);letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px;}
+.modal input[type="text"],.modal input[type="url"],.modal select{width:100%;background:var(--card);
+  border:1px solid var(--muted);border-radius:10px;padding:9px 13px;
+  font-family:'DM Mono',monospace;font-size:0.78rem;color:var(--text);outline:none;transition:border-color 0.2s;}
+.modal input[type="text"]:focus,.modal input[type="url"]:focus,.modal select:focus{border-color:var(--accent);}
+.modal select option{background:var(--surface);}
+.modal p{font-size:0.6rem;color:var(--text-faint);line-height:1.7;}
+.modal a{color:var(--accent);}
+.modal-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;}
+.btn-cancel{font-family:'DM Mono',monospace;font-size:0.63rem;letter-spacing:0.1em;
+  background:transparent;border:1px solid var(--muted);color:var(--text-dim);
+  padding:7px 16px;border-radius:20px;cursor:pointer;transition:all 0.2s;}
+.btn-cancel:hover{border-color:var(--text-dim);}
+.btn-confirm{font-family:'DM Mono',monospace;font-size:0.63rem;letter-spacing:0.1em;
+  background:var(--active-glow);border:1px solid var(--accent);color:var(--accent2);
+  padding:7px 16px;border-radius:20px;cursor:pointer;}
+.emoji-picker{display:flex;flex-wrap:wrap;gap:7px;}
+.emoji-opt{font-size:1.3rem;cursor:pointer;padding:4px 6px;border-radius:8px;
+  border:2px solid transparent;transition:border-color 0.15s;}
+.emoji-opt.selected{border-color:var(--accent);background:var(--active-glow);}
+.overlay-row{display:flex;align-items:center;gap:12px;}
+.overlay-row span{font-size:0.7rem;color:var(--text-dim);width:34px;text-align:right;}
+
+.vis-bar{height:1px;background:linear-gradient(to right,transparent,var(--accent),transparent);
+  width:100%;max-width:680px;margin-bottom:24px;opacity:0.25;}
+</style>
+</head>
+<body>
+
+<video id="bgVideo" autoplay muted loop playsinline></video>
+<img id="bgImage" src="" alt="">
+<div id="bgOverlay"></div>
+
+<div class="page-content">
+
+<header>
+  <svg class="logo-mark" viewBox="0 0 48 48" fill="none">
+    <circle cx="24" cy="24" r="20" stroke="var(--accent)" stroke-width="1"/>
+    <path d="M16 24 Q20 16 24 24 Q28 32 32 24" stroke="var(--accent)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    <circle cx="24" cy="24" r="2" fill="var(--accent)" opacity="0.5"/>
+  </svg>
+  <h1>Ambient Focus</h1>
+  <p class="subtitle">soundscape for deep work</p>
+</header>
+
+<div class="vis-bar"></div>
+
+<div class="toolbar">
+  <button class="tool-btn" id="btnVideo" onclick="openVideoModal()">🎬 วิดีโอพื้นหลัง</button>
+  <button class="tool-btn" id="btnPomo" onclick="togglePomodoro()">⏱ Pomodoro</button>
+  <button class="tool-btn" id="btnSave" onclick="openSavePreset()">💾 บันทึก Preset</button>
+  <div class="theme-dots">
+    <span style="font-size:0.58rem;color:var(--text-dim);letter-spacing:0.1em;text-transform:uppercase">theme</span>
+    <div class="theme-dot active" data-t="forest" onclick="setTheme('forest',this)"></div>
+    <div class="theme-dot" data-t="ocean" onclick="setTheme('ocean',this)"></div>
+    <div class="theme-dot" data-t="ember" onclick="setTheme('ember',this)"></div>
+    <div class="theme-dot" data-t="lavender" onclick="setTheme('lavender',this)"></div>
+  </div>
+</div>
+
+<div class="master-bar">
+  <span style="font-size:0.6rem;letter-spacing:0.15em;color:var(--text-dim);text-transform:uppercase;white-space:nowrap">presets</span>
+  <div class="presets" id="presetRow">
+    <button class="preset-btn" data-preset="focus">Deep Focus</button>
+    <button class="preset-btn" data-preset="relax">Unwind</button>
+    <button class="preset-btn" data-preset="creative">Creative</button>
+  </div>
+  <div class="master-vol">
+    <span>master</span>
+    <input type="range" id="masterVol" min="0" max="100" value="80" style="width:80px" oninput="onMasterVol(this.value)">
+  </div>
+</div>
+
+<div class="pomodoro-bar" id="pomodoroBar">
+  <svg class="pomo-ring" viewBox="0 0 56 56">
+    <circle cx="28" cy="28" r="24" fill="none" stroke="var(--muted)" stroke-width="3"/>
+    <circle cx="28" cy="28" r="24" fill="none" stroke="var(--accent)" stroke-width="3"
+      id="pomoRing" stroke-linecap="round" transform="rotate(-90 28 28)"
+      stroke-dasharray="150.8" stroke-dashoffset="0"/>
+  </svg>
+  <div>
+    <div class="pomo-label" id="pomoLabel">work session</div>
+    <div class="pomo-timer" id="pomoTimerEl">25:00</div>
+  </div>
+  <div class="pomo-controls">
+    <select class="pomo-select" id="pomoWorkMin" onchange="pomodoroReset()">
+      <option value="25">25 min</option>
+      <option value="50">50 min</option>
+      <option value="90">90 min</option>
+    </select>
+    <button class="pomo-btn go" id="pomoStartBtn" onclick="pomodoroToggle()">start</button>
+    <button class="pomo-btn" onclick="pomodoroReset()">reset</button>
+  </div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="footer-bar">
+  <div class="timer-display">focus — <span id="timerEl">00:00:00</span></div>
+  <button class="action-btn" id="muteBtn" onclick="toggleMuteAll()">mute all</button>
+  <button class="action-btn ml" onclick="resetFocusTimer()">reset timer</button>
+</div>
+
+</div>
+
+<!-- Modal: Video -->
+<div class="modal-bg" id="videoModal">
+  <div class="modal">
+    <h3>พื้นหลัง</h3>
+    <div>
+      <label>เลือกไฟล์ .mp4 หรือ .gif จากเครื่อง</label>
+      <div id="dropZone" onclick="document.getElementById('videoFileInput').click()"
+        style="border:1.5px dashed var(--muted);border-radius:12px;padding:22px 16px;text-align:center;cursor:pointer;transition:border-color 0.2s,background 0.2s;">
+        <div id="dropLabel" style="font-size:0.75rem;color:var(--text-dim);line-height:2">
+          📁 คลิกเพื่อเลือกไฟล์<br>
+          <span style="font-size:0.6rem;color:var(--text-faint)">รองรับ .mp4 และ .gif — หรือลาก &amp; วางไฟล์ที่นี่</span>
+        </div>
+        <input type="file" id="videoFileInput" accept="video/mp4,image/gif"
+          style="display:none" onchange="previewVideoFile(this)">
+      </div>
+    </div>
+    <div>
+      <label>ความทึบ overlay</label>
+      <div class="overlay-row">
+        <input type="range" id="overlaySlider" min="0" max="95" value="55" style="flex:1" oninput="updateOverlay(this.value)">
+        <span id="overlayVal">55%</span>
+      </div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="clearVideo()" style="color:var(--text-faint)">ลบวิดีโอ</button>
+      <button class="btn-cancel" onclick="closeModal('videoModal')">ยกเลิก</button>
+      <button class="btn-confirm" onclick="applyVideo()">ใช้งาน</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Edit Card -->
+<div class="modal-bg" id="editModal">
+  <div class="modal">
+    <h3>แก้ไข Sound Card</h3>
+    <div>
+      <label>Emoji</label>
+      <div class="emoji-picker" id="emojiPicker"></div>
+    </div>
+    <div><label>ชื่อ</label><input type="text" id="editName" placeholder="ชื่อเสียง..."></div>
+    <div><label>คำอธิบาย</label><input type="text" id="editDesc" placeholder="short description..."></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('editModal')">ยกเลิก</button>
+      <button class="btn-confirm" onclick="applyEdit()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add Sound -->
+<div class="modal-bg" id="addModal">
+  <div class="modal">
+    <h3>เพิ่ม Sound Card</h3>
+    <div>
+      <label>Emoji</label>
+      <div class="emoji-picker" id="addEmojiPicker"></div>
+    </div>
+    <div><label>ชื่อ</label><input type="text" id="addName" placeholder="ชื่อเสียง..."></div>
+    <div><label>คำอธิบาย</label><input type="text" id="addDesc" placeholder="short description..."></div>
+    <div>
+      <label>ประเภทเสียง</label>
+      <select id="addType">
+        <option value="rain">Pink Noise (ฝน-like)</option>
+        <option value="fan">White Noise (พัดลม-like)</option>
+        <option value="fire">Low Rumble (เตาผิง-like)</option>
+        <option value="ocean">Ocean-like</option>
+        <option value="forest">Forest-like</option>
+        <option value="cafe">Cafe-like</option>
+        <option value="thunder">Thunder-like</option>
+        <option value="library">Library-like</option>
+      </select>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('addModal')">ยกเลิก</button>
+      <button class="btn-confirm" onclick="applyAdd()">เพิ่ม</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Save Preset -->
+<div class="modal-bg" id="savePresetModal">
+  <div class="modal">
+    <h3>บันทึก Preset</h3>
+    <div><label>ชื่อ Preset</label><input type="text" id="presetNameInput" placeholder="เช่น Night Mode, Study Time..."></div>
+    <p>บันทึก volume ของทุกเสียงที่ตั้งไว้ตอนนี้</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('savePresetModal')">ยกเลิก</button>
+      <button class="btn-confirm" onclick="applyPresetSave()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let SOUNDS = [
+  {id:'rain',    name:'ฝนตก',      desc:'gentle rainfall',      emoji:'🌧', type:'rain'},
+  {id:'cafe',    name:'คาเฟ่',      desc:'coffee shop ambience', emoji:'☕', type:'cafe'},
+  {id:'fan',     name:'พัดลม',      desc:'soft white noise',     emoji:'🌀', type:'fan'},
+  {id:'fire',    name:'เตาผิง',     desc:'crackling fireplace',  emoji:'🔥', type:'fire'},
+  {id:'ocean',   name:'คลื่นทะเล',  desc:'rolling waves',        emoji:'🌊', type:'ocean'},
+  {id:'forest',  name:'ป่า & นก',   desc:'birdsong & breeze',    emoji:'🌿', type:'forest'},
+  {id:'thunder', name:'พายุฝน',     desc:'storm & thunder',      emoji:'⛈', type:'thunder'},
+  {id:'library', name:'ห้องสมุด',    desc:'paper & quiet',        emoji:'📚', type:'library'},
+];
+
+let PRESETS = {
+  focus:    {rain:60,fan:40,fire:0, cafe:0, ocean:0, forest:0, thunder:0,library:30},
+  relax:    {rain:40,fan:0, fire:70,cafe:0, ocean:60,forest:30,thunder:0,library:0},
+  creative: {rain:0, fan:20,fire:0, cafe:80,ocean:0, forest:50,thunder:0,library:0},
+};
+
+const ALL_EMOJIS = ['🌧','☕','🌀','🔥','🌊','🌿','⛈','📚','🌙','🏔','🌸','🎵','🌬','🏕','🐦','🌴','🎹','🛁','🌃','🌾','🍃','🌻','⚡','🌫'];
+
+let ctx, masterGain, nodes={}, muted=false;
+let focusSec=0, focusInterval=null;
+let editingId=null, selEmoji=null, addSelEmoji='🎵';
+let nextId=100;
+
+// Pomodoro
+let pomoRunning=false, pomoTimer=null;
+let pomoWorkSec=25*60, pomoBreakSec=5*60;
+let pomoRemaining=pomoWorkSec, pomoIsWork=true;
+const POMO_CIRC=2*Math.PI*24;
+
+// ── Audio ──
+function initAudio(){
+  if(ctx)return;
+  ctx=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=ctx.createGain();
+  masterGain.gain.value=document.getElementById('masterVol').value/100;
+  masterGain.connect(ctx.destination);
+}
+
+function createNoise(type){
+  const len=ctx.sampleRate*4;
+  const buf=ctx.createBuffer(1,len,ctx.sampleRate);
+  const d=buf.getChannelData(0);
+  let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+  for(let i=0;i<len;i++){
+    const w=Math.random()*2-1;
+    if(type==='fan'){d[i]=w*0.3;continue;}
+    b0=0.99886*b0+w*0.0555179;b1=0.99332*b1+w*0.0750759;
+    b2=0.96900*b2+w*0.1538520;b3=0.86650*b3+w*0.3104856;
+    b4=0.55000*b4+w*0.5329522;b5=-0.7616*b5-w*0.0168980;
+    d[i]=(b0+b1+b2+b3+b4+b5+b6+w*0.5362)*(type==='rain'?0.11:0.128);
+    b6=w*0.115926;
+  }
+  const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;
+  const gain=ctx.createGain();gain.gain.value=0;
+  const filt=ctx.createBiquadFilter();
+  const MAP={rain:['highpass',400],fan:['lowpass',800],fire:['lowpass',300],
+    ocean:['lowpass',500],forest:['bandpass',1200],thunder:['lowpass',200],
+    cafe:['bandpass',1000],library:['lowpass',600]};
+  if(MAP[type]){filt.type=MAP[type][0];filt.frequency.value=MAP[type][1];}
+  if(type==='forest')filt.Q.value=0.5;
+  if(type==='cafe')filt.Q.value=0.3;
+  src.connect(filt);filt.connect(gain);gain.connect(masterGain);src.start();
+  return{source:src,gainNode:gain};
+}
+
+function startSound(id){
+  initAudio();if(ctx.state==='suspended')ctx.resume();if(nodes[id])return;
+  const s=SOUNDS.find(x=>x.id===id);nodes[id]=createNoise(s.type);
+  const vol=(document.getElementById('vol-'+id)?.value||60)/100;
+  nodes[id].gainNode.gain.setTargetAtTime(vol*(muted?0:1),ctx.currentTime,0.15);
+}
+function stopSound(id){
+  if(!nodes[id])return;
+  nodes[id].gainNode.gain.setTargetAtTime(0,ctx.currentTime,0.3);
+  setTimeout(()=>{if(nodes[id]){try{nodes[id].source.stop();}catch(e){}delete nodes[id];}},600);
+}
+function setVol(id,val){
+  if(!nodes[id])return;
+  nodes[id].gainNode.gain.setTargetAtTime((muted?0:val/100),ctx.currentTime,0.05);
+}
+
+// ── Cards ──
+function buildCards(){
+  const grid=document.getElementById('grid');grid.innerHTML='';
+  SOUNDS.forEach(s=>grid.appendChild(makeCard(s)));
+  const add=document.createElement('div');add.className='add-card';
+  add.innerHTML='<div class="add-icon">＋</div><span>เพิ่มเสียง</span>';
+  add.onclick=openAddModal;grid.appendChild(add);
+}
+
+function makeCard(s){
+  const div=document.createElement('div');
+  div.className='card';div.id='card-'+s.id;
+  div.innerHTML=`
+    <div class="card-top">
+      <div class="card-icon">${s.emoji}</div>
+      <button class="toggle" onclick="event.stopPropagation();toggleCard('${s.id}')"></button>
+    </div>
+    <div>
+      <div class="card-name">${s.name}
+        <span class="edit-icon" onclick="event.stopPropagation();openEditModal('${s.id}')" title="แก้ไข">✏️</span>
+      </div>
+      <div class="card-desc">${s.desc}</div>
+    </div>
+    <div class="vol-row">
+      <span class="vol-icon">—</span>
+      <input type="range" min="0" max="100" value="0" id="vol-${s.id}"
+        onclick="event.stopPropagation()" oninput="setVol('${s.id}',this.value)">
+    </div>
+    <div class="waveform">
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+    </div>
+    <button class="del-btn" onclick="event.stopPropagation();removeCard('${s.id}')">✕ ลบ</button>`;
+  div.onclick=()=>toggleCard(s.id);
+  return div;
+}
+
+function toggleCard(id){
+  const card=document.getElementById('card-'+id);
+  const playing=card.classList.contains('playing');
+  if(playing){stopSound(id);card.classList.remove('playing');}
+  else{
+    startSound(id);card.classList.add('playing');
+    const sl=document.getElementById('vol-'+id);
+    if(parseFloat(sl.value)===0){sl.value=60;setVol(id,60);}
+    startFocusTimer();
+  }
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  checkPlaying();
+}
+
+function removeCard(id){
+  if(!confirm('ลบ Sound Card นี้?'))return;
+  stopSound(id);SOUNDS=SOUNDS.filter(s=>s.id!==id);buildCards();
+}
+
+function checkPlaying(){
+  if(!document.querySelector('.card.playing')){clearInterval(focusInterval);focusInterval=null;}
+}
+
+// ── Preset ──
+function applyPreset(key){
+  const p=PRESETS[key];if(!p)return;
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.toggle('active',b.dataset.preset===key));
+  SOUNDS.forEach(s=>{
+    const v=p[s.id]||0;
+    const sl=document.getElementById('vol-'+s.id);if(sl)sl.value=v;
+    const card=document.getElementById('card-'+s.id);if(!card)return;
+    if(v>0){if(!card.classList.contains('playing')){card.classList.add('playing');startSound(s.id);}setVol(s.id,v);}
+    else{if(card.classList.contains('playing')){card.classList.remove('playing');stopSound(s.id);}}
+  });
+  startFocusTimer();
+}
+
+document.getElementById('presetRow').addEventListener('click',e=>{
+  const btn=e.target.closest('.preset-btn');if(btn)applyPreset(btn.dataset.preset);
+});
+
+function onMasterVol(v){if(!masterGain)return;masterGain.gain.setTargetAtTime(v/100,ctx.currentTime,0.05);}
+
+function toggleMuteAll(){
+  muted=!muted;
+  document.getElementById('muteBtn').textContent=muted?'resume all':'mute all';
+  if(!masterGain)return;
+  masterGain.gain.setTargetAtTime(muted?0:document.getElementById('masterVol').value/100,ctx.currentTime,0.15);
+}
+
+// ── Focus Timer ──
+function startFocusTimer(){
+  if(focusInterval)return;
+  focusInterval=setInterval(()=>{
+    focusSec++;
+    const h=String(Math.floor(focusSec/3600)).padStart(2,'0');
+    const m=String(Math.floor((focusSec%3600)/60)).padStart(2,'0');
+    const s=String(focusSec%60).padStart(2,'0');
+    document.getElementById('timerEl').textContent=`${h}:${m}:${s}`;
+  },1000);
+}
+function resetFocusTimer(){if(!confirm('รีเซ็ตเวลา?'))return;focusSec=0;document.getElementById('timerEl').textContent='00:00:00';}
+
+// ── Theme ──
+function setTheme(t,el){
+  document.body.dataset.theme=t==='forest'?'':t;
+  document.querySelectorAll('.theme-dot').forEach(d=>d.classList.toggle('active',d===el));
+}
+
+// ── Pomodoro ──
+function togglePomodoro(){
+  const bar=document.getElementById('pomodoroBar');
+  bar.classList.toggle('visible');
+  document.getElementById('btnPomo').classList.toggle('active',bar.classList.contains('visible'));
+}
+
+function updatePomoDisplay(){
+  const m=String(Math.floor(pomoRemaining/60)).padStart(2,'0');
+  const s=String(pomoRemaining%60).padStart(2,'0');
+  document.getElementById('pomoTimerEl').textContent=`${m}:${s}`;
+  document.getElementById('pomoLabel').textContent=pomoIsWork?'work session':'break time ☕';
+  const total=pomoIsWork?pomoWorkSec:pomoBreakSec;
+  const prog=1-(pomoRemaining/total);
+  document.getElementById('pomoRing').style.strokeDashoffset=POMO_CIRC*prog;
+  document.title=pomoRunning?`${m}:${s} — Ambient Focus`:'Ambient Focus';
+}
+
+function pomodoroToggle(){
+  pomoWorkSec=parseInt(document.getElementById('pomoWorkMin').value)*60;
+  pomoRunning=!pomoRunning;
+  document.getElementById('pomoStartBtn').textContent=pomoRunning?'pause':'start';
+  document.getElementById('pomoStartBtn').classList.toggle('go',!pomoRunning);
+  if(pomoRunning){
+    pomoTimer=setInterval(()=>{
+      pomoRemaining--;
+      if(pomoRemaining<=0){
+        pomoIsWork=!pomoIsWork;
+        pomoRemaining=pomoIsWork?pomoWorkSec:pomoBreakSec;
+        if(Notification.permission==='granted')
+          new Notification('Ambient Focus',{body:pomoIsWork?'Work session — stay focused!':'Break time! Take a rest ☕'});
+      }
+      updatePomoDisplay();
+    },1000);
+  } else {clearInterval(pomoTimer);}
+}
+
+function pomodoroReset(){
+  clearInterval(pomoTimer);pomoRunning=false;pomoIsWork=true;
+  pomoWorkSec=parseInt(document.getElementById('pomoWorkMin').value)*60;
+  pomoRemaining=pomoWorkSec;updatePomoDisplay();
+  document.getElementById('pomoStartBtn').textContent='start';
+  document.getElementById('pomoStartBtn').classList.add('go');
+  document.title='Ambient Focus';
+}
+
+// ── Video ──
+let currentObjectURL = null;
+
+function openVideoModal(){
+  // reset drop zone label if no video loaded
+  const vid = document.getElementById('bgVideo');
+  if (!vid.src || vid.src === window.location.href) {
+    document.getElementById('dropLabel').innerHTML =
+      '📁 คลิกเพื่อเลือกไฟล์<br><span style="font-size:0.6rem;color:var(--text-faint)">หรือลาก &amp; วางไฟล์ที่นี่</span>';
+  }
+  openModal('videoModal');
+}
+
+function previewVideoFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  loadVideoFile(file);
+}
+
+function checkVideoSupport(file) {
+  const vid = document.createElement('video');
+  const mime = file.type || 'video/mp4';
+  return vid.canPlayType(mime) !== '';
+}
+
+function hideBothBg() {
+  const vid = document.getElementById('bgVideo');
+  const img = document.getElementById('bgImage');
+  vid.classList.remove('active');
+  img.classList.remove('active');
+  setTimeout(() => {
+    vid.src = '';
+    img.src = '';
+    if (currentObjectURL) { URL.revokeObjectURL(currentObjectURL); currentObjectURL = null; }
+  }, 1000);
+}
+
+function loadVideoFile(file) {
+  if (!file) return;
+
+  // GIF — use <img>
+  if (file.type === 'image/gif') {
+    if (currentObjectURL) URL.revokeObjectURL(currentObjectURL);
+    currentObjectURL = URL.createObjectURL(file);
+    const vid = document.getElementById('bgVideo');
+    const img = document.getElementById('bgImage');
+    vid.classList.remove('active');
+    setTimeout(() => { vid.src = ''; }, 800);
+    img.src = currentObjectURL;
+    img.classList.add('active');
+    document.getElementById('btnVideo').classList.add('active');
+    document.getElementById('dropLabel').innerHTML =
+      `✅ <strong style="color:var(--accent2)">${file.name}</strong> <span style="font-size:0.65rem;color:var(--accent)">GIF</span><br>
+      <span style="font-size:0.6rem;color:var(--text-dim)">${(file.size/1024/1024).toFixed(1)} MB — คลิกเพื่อเปลี่ยน</span>`;
+    closeModal('videoModal');
+    return;
+  }
+
+  // MP4 — use <video>
+  if (!checkVideoSupport(file)) {
+    showVideoError(`ไฟล์ประเภท <strong>${file.type || 'unknown'}</strong> ไม่รองรับ<br>
+      <span style="font-size:0.6rem">รองรับเฉพาะ <strong>.mp4</strong> และ <strong>.gif</strong> เท่านั้น</span>`);
+    return;
+  }
+
+  if (currentObjectURL) URL.revokeObjectURL(currentObjectURL);
+  currentObjectURL = URL.createObjectURL(file);
+
+  const vid = document.getElementById('bgVideo');
+  const img = document.getElementById('bgImage');
+  img.classList.remove('active');
+  setTimeout(() => { img.src = ''; }, 800);
+
+  vid.onerror = () => {
+    const code = vid.error ? vid.error.code : '?';
+    const msgs = { 1:'ยกเลิกการโหลด', 2:'Network error', 3:'Decode error — codec ไม่รองรับ', 4:'ไฟล์นี้ไม่รองรับ' };
+    showVideoError(`โหลดไม่สำเร็จ: ${msgs[code] || 'unknown'}<br>
+      <span style="font-size:0.6rem">ลองใช้ไฟล์ <strong>MP4 (H.264)</strong> หรือ <strong>GIF</strong></span>`);
+  };
+
+  vid.src = currentObjectURL;
+  vid.load();
+  vid.play().then(() => {
+    vid.classList.add('active');
+    document.getElementById('btnVideo').classList.add('active');
+    document.getElementById('dropLabel').innerHTML =
+      `✅ <strong style="color:var(--accent2)">${file.name}</strong> <span style="font-size:0.65rem;color:var(--accent)">MP4</span><br>
+      <span style="font-size:0.6rem;color:var(--text-dim)">${(file.size/1024/1024).toFixed(1)} MB — คลิกเพื่อเปลี่ยน</span>`;
+    closeModal('videoModal');
+  }).catch(err => {
+    if (err.name === 'NotAllowedError') {
+      vid.classList.add('active');
+      document.getElementById('btnVideo').classList.add('active');
+      closeModal('videoModal');
+    } else {
+      showVideoError(`เล่นไม่ได้: <strong>${err.name}</strong><br>
+        <span style="font-size:0.6rem">ลองใช้ไฟล์ <strong>MP4 (H.264)</strong> หรือ <strong>GIF</strong></span>`);
+    }
+  });
+}
+
+function showVideoError(msg) {
+  document.getElementById('dropLabel').innerHTML =
+    `⚠️ <span style="color:#e08080;font-size:0.72rem;line-height:1.8">${msg}</span><br>
+    <span style="font-size:0.6rem;color:var(--text-faint);margin-top:4px;display:block">คลิกเพื่อเลือกไฟล์ใหม่</span>`;
+  document.getElementById('videoFileInput').value = '';
+  if (currentObjectURL) { URL.revokeObjectURL(currentObjectURL); currentObjectURL = null; }
+}
+
+function applyVideo(){ closeModal('videoModal'); }
+
+function clearVideo(){
+  hideBothBg();
+  document.getElementById('dropLabel').innerHTML =
+    '📁 คลิกเพื่อเลือกไฟล์<br><span style="font-size:0.6rem;color:var(--text-faint)">รองรับ .mp4 และ .gif — หรือลาก &amp; วางไฟล์ที่นี่</span>';
+  document.getElementById('videoFileInput').value = '';
+  closeModal('videoModal');
+  document.getElementById('btnVideo').classList.remove('active');
+}
+function updateOverlay(v){
+  document.getElementById('overlayVal').textContent=v+'%';
+  document.getElementById('bgOverlay').style.background=`rgba(0,0,0,${v/100})`;
+}
+
+// ── Edit Modal ──
+function openEditModal(id){
+  editingId=id;const s=SOUNDS.find(x=>x.id===id);
+  document.getElementById('editName').value=s.name;
+  document.getElementById('editDesc').value=s.desc;
+  selEmoji=s.emoji;buildEmojiPicker('emojiPicker','sel',s.emoji);
+  openModal('editModal');
+}
+function applyEdit(){
+  const s=SOUNDS.find(x=>x.id===editingId);
+  s.name=document.getElementById('editName').value||s.name;
+  s.desc=document.getElementById('editDesc').value||s.desc;
+  s.emoji=selEmoji||s.emoji;
+  const wasPlaying=!!nodes[editingId];
+  buildCards();
+  if(wasPlaying)document.getElementById('card-'+editingId)?.classList.add('playing');
+  closeModal('editModal');
+}
+
+// ── Add Modal ──
+function openAddModal(){
+  addSelEmoji='🎵';buildEmojiPicker('addEmojiPicker','add','🎵');
+  document.getElementById('addName').value='';document.getElementById('addDesc').value='';
+  openModal('addModal');
+}
+function applyAdd(){
+  const id='custom_'+(nextId++);
+  SOUNDS.push({id,name:document.getElementById('addName').value||'New Sound',
+    desc:document.getElementById('addDesc').value||'ambient sound',
+    emoji:addSelEmoji,type:document.getElementById('addType').value});
+  buildCards();closeModal('addModal');
+}
+
+// ── Save Preset ──
+function openSavePreset(){openModal('savePresetModal');}
+function applyPresetSave(){
+  const name=document.getElementById('presetNameInput').value.trim();if(!name)return;
+  const key=name.toLowerCase().replace(/\s+/g,'_');
+  const state={};
+  SOUNDS.forEach(s=>{const sl=document.getElementById('vol-'+s.id);state[s.id]=sl?parseInt(sl.value):0;});
+  PRESETS[key]=state;
+  const row=document.getElementById('presetRow');
+  const btn=document.createElement('button');
+  btn.className='preset-btn';btn.dataset.preset=key;btn.textContent=name;row.appendChild(btn);
+  closeModal('savePresetModal');
+}
+
+// ── Emoji Picker ──
+function buildEmojiPicker(containerId,varKey,current){
+  const c=document.getElementById(containerId);c.innerHTML='';
+  ALL_EMOJIS.forEach(e=>{
+    const span=document.createElement('span');span.className='emoji-opt'+(e===current?' selected':'');
+    span.textContent=e;
+    span.onclick=()=>{
+      c.querySelectorAll('.emoji-opt').forEach(x=>x.classList.remove('selected'));
+      span.classList.add('selected');
+      if(varKey==='sel')selEmoji=e;else addSelEmoji=e;
+    };
+    c.appendChild(span);
+  });
+}
+
+// ── Modals ──
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-bg').forEach(m=>{
+  m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');});
+});
+
+// ── Drag & Drop video onto drop zone ──
+document.addEventListener('DOMContentLoaded', () => {
+  const zone = document.getElementById('dropZone');
+  ['dragenter','dragover'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault(); zone.style.borderColor='var(--accent)'; zone.style.background='var(--active-glow)';
+  }));
+  ['dragleave','drop'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault(); zone.style.borderColor=''; zone.style.background='';
+  }));
+  zone.addEventListener('drop', e => {
+    const file = e.dataTransfer.files[0];
+    if (file && (file.type === 'video/mp4' || file.type === 'image/gif')) loadVideoFile(file);
+    else alert('รองรับเฉพาะ .mp4 และ .gif เท่านั้น');
+  });
+
+  // Global drag & drop anywhere on page
+  document.body.addEventListener('dragover', e => e.preventDefault());
+  document.body.addEventListener('drop', e => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file && (file.type === 'video/mp4' || file.type === 'image/gif')) loadVideoFile(file);
+  });
+});
+
+// ── Init ──
+buildCards();
+updatePomoDisplay();
+Notification.requestPermission().catch(()=>{});
+</script>
+</body>
+</html>
